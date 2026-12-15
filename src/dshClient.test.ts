@@ -722,7 +722,7 @@ describe('settings card (#39)', () => {
     it('mounts when the route answers', async () => {
         const on = loadCard(200);
         await new Promise((resolve) => setTimeout(resolve, 10));
-        expect(on.slotRegistrations).toEqual(['settings.plugin.item', 'plugins.bundle.config']);
+        expect(on.slotRegistrations).toEqual(['plugins.bundle.config']);
     });
 
     it('asks for the locale service on its own inject, not beside slots', async () => {
@@ -734,22 +734,7 @@ describe('settings card (#39)', () => {
         expect(on.injected).toContainEqual(['locale']);
         expect(on.injected).toContainEqual(['slots']);
         // And the card mounted anyway, with that inject's callback never run.
-        expect(on.slotRegistrations).toEqual(['settings.plugin.item', 'plugins.bundle.config']);
-    });
-
-    it('registers under the key rc.7 dispatches by and the id rc.6 lists by (#61, #65)', async () => {
-        // rc.7 made settings.plugin.item a keyed slot: register throws without
-        // options.key, and the card renders only when the key matches a
-        // settings namespace the host serves. The host half registers that
-        // namespace as 'modlens' (see dshPlugin.test.ts), so the two literals
-        // must stay equal. rc.6's list slot required options.id instead, and
-        // one client.js serves both, so both ride along.
-        const on = loadCard(200);
-        await new Promise((resolve) => setTimeout(resolve, 10));
-
-        const spec = on.slotSpecs.find((entry) => entry.name === 'settings.plugin.item');
-        expect(spec?.key).toBe('modlens');
-        expect(spec?.id).toBe('modlens');
+        expect(on.slotRegistrations).toEqual(['plugins.bundle.config']);
     });
 
     it('registers on the 0.1.7 Plugins page under the package name (#113)', async () => {
@@ -765,8 +750,6 @@ describe('settings card (#39)', () => {
 
         const spec = on.slotSpecs.find((entry) => entry.name === 'plugins.bundle.config');
         expect(spec?.key).toBe(pkg.name);
-        // The Settings card rides along for hosts before 0.1.7.
-        expect(on.slotSpecs.map((entry) => entry.name)).toContain('settings.plugin.item');
     });
 
     it('sends only what the save is about', async () => {

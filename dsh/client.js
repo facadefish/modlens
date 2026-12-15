@@ -217,12 +217,12 @@ window.__ModuleLoader__.load({
       })
     }
 
-    // The settings card (issue #39). dsh renders a fixed set of plugin cards
-    // and does not enumerate settings namespaces, so a card is contributed
-    // through the `settings.plugin.item` slot rather than by declaring a
-    // schema. It reads and writes the host route above, which owns
-    // ~/.modlens/config.json: the browser never sees an API key, and never
-    // sends a blank one back over a stored key.
+    // The settings card (issue #39). dsh renders plugin configuration on the
+    // Plugins page through the `plugins.bundle.config` slot, keyed by the
+    // bundle's package name, rather than by declaring a settings schema. It
+    // reads and writes the host route above, which owns ~/.modlens/config.json:
+    // the browser never sees an API key, and never sends a blank one back over
+    // a stored key.
     var ENGINES = ['antigravity-cli', 'gemini-api', 'openai', 'anthropic', 'claude-cli']
     var REUSE = ['claude', 'codex', 'opencode', 'pi', 'grok']
 
@@ -1209,13 +1209,11 @@ window.__ModuleLoader__.load({
       }
       var ui = require('@deepseek-ai/dsh-client-ui-primitives')
       var Card = ConfigCard(react, ui, localeRef)
-      ctx.slots.inject('settings.plugin.item', function* () {
-        yield ctx.slots.register({ name: 'settings.plugin.item', id: 'modlens', key: 'modlens', order: 30 }, Card)
-      })
       // dsh 0.1.7 moved plugin configuration to the Plugins page, which shows
       // a bundle's form from plugins.bundle.config keyed by its package name
-      // (#113). slots.inject waits for a slot to be declared, so each host
-      // mounts the card in the one place its settings UI declares.
+      // (#113); 0.3.0 keeps that slot and drops settings.plugin.item.
+      // slots.inject waits for a slot to be declared, so the card mounts
+      // wherever the Plugins page declares it.
       ctx.slots.inject('plugins.bundle.config', function* () {
         yield ctx.slots.register({ name: 'plugins.bundle.config', key: '@liustack/modlens' }, Card)
       })

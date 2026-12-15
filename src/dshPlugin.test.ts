@@ -810,8 +810,8 @@ describe('dsh plugin vision provider (phase 3)', () => {
             signal,
             maxTokens: 4096,
             reasoningEffort: 'high',
-            via: 'deepseek-modlens',
         });
+        expect(streamed[0]).not.toHaveProperty('via');
     });
 
     it("serves dsh 0.1.1's prepareCall dispatch (#73)", async () => {
@@ -864,7 +864,7 @@ describe('dsh plugin vision provider (phase 3)', () => {
             // drain
         }
         expect(streamed[0].provider).toBe('deepseek-official');
-        expect(streamed[0].via).toBe('deepseek-modlens');
+        expect(streamed[0]).not.toHaveProperty('via');
     });
 
     it("serves dsh 0.1.2's imageRequestPricing dispatch (#93)", async () => {
@@ -6125,104 +6125,6 @@ describe('rendered evidence carries the layout regions it promises (#130)', () =
         const { description } = await renderOf(base);
         expect(description).toContain('npx @liustack/modlens -i');
         expect(description).toMatch(/doctor`?\)? (checks|to check) (the )?setup/);
-    });
-});
-
-describe('the settings card is dispatchable on rc.7 (#61, #65)', () => {
-    // rc.7's settings page renders a plugin card only when the card's slot key
-    // matches a namespace the host serves in settings.describe. The card keys
-    // itself 'modlens' (see dshClient.test.ts), so the host half must serve a
-    // 'modlens' namespace or the card silently never renders, which is exactly
-    // how both reports found it.
-    async function loadWithSettings(config: Record<string, unknown> = {}) {
-        // @ts-expect-error untyped on purpose
-        const plugin = (await import('../dsh/index.js')) as {
-            apply: (ctx: unknown, config?: Record<string, unknown>) => void;
-        };
-        const registered: Array<{ ns: string; schema: unknown; options: unknown }> = [];
-        const armed: string[][] = [];
-        const ctx = {
-            tools: { register: () => {} },
-            attachments: {
-                readImage: async () => ({
-                    data: new Uint8Array([1]),
-                    ref: { mediaType: 'image/png' },
-                }),
-            },
-            on: () => {},
-            inject: (deps: string[], fn: (scope: unknown) => void) => {
-                armed.push(deps);
-                if (deps.includes('settings')) {
-                    fn({
-                        settings: {
-                            register: (ns: string, schema: unknown, options: unknown) => {
-                                registered.push({ ns, schema, options });
-                                return { get: () => ({}), watch: () => () => {} };
-                            },
-                        },
-                    });
-                }
-            },
-        };
-        plugin.apply(ctx as never, config);
-        return { registered, armed };
-    }
-
-    it('serves the namespace the card is keyed by', async () => {
-        const { registered } = await loadWithSettings();
-
-        expect(registered).toHaveLength(1);
-        expect(registered[0].ns).toBe('modlens');
-        // The card renders instead of the generic form, so the schema's only
-        // jobs are to pass the section through and to serialize. The envelope
-        // is the exact shape @deepseek-ai/schemastery emits for an empty
-        // object schema, hardcoded so this plugin does not import a harness
-        // package to describe nothing.
-        const schema = registered[0].schema as ((value: unknown) => unknown) & {
-            toJSON: () => unknown;
-        };
-        expect(schema(undefined)).toEqual({});
-        expect(schema({ kept: 1 })).toEqual({ kept: 1 });
-        expect(schema.toJSON()).toEqual({
-            uid: 0,
-            refs: { 0: { type: 'object', meta: { default: {} }, dict: {} } },
-        });
-    });
-
-    it('keeps the namespace off when the card is off', async () => {
-        // settingsCard: false removes the card and its route, so a namespace
-        // would be a settings entry pointing at nothing.
-        const { registered } = await loadWithSettings({ settingsCard: false });
-
-        expect(registered).toEqual([]);
-    });
-
-    it('stays quiet where the settings service has no register (#113)', async () => {
-        // dsh 0.1.7 keeps the service name but drops runtime namespaces: the
-        // card moved to the Plugins page, which needs none. Calling register
-        // there threw a TypeError that landed in the log on every boot.
-        // @ts-expect-error untyped on purpose
-        const plugin = (await import('../dsh/index.js')) as {
-            apply: (ctx: unknown, config?: Record<string, unknown>) => void;
-        };
-        const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-        try {
-            plugin.apply(
-                {
-                    tools: { register: () => {} },
-                    attachments: { readImage: async () => ({}) },
-                    on: () => {},
-                    inject: (deps: string[], fn: (scope: unknown) => void) => {
-                        if (deps.includes('settings'))
-                            fn({ settings: { configure: () => () => {} } });
-                    },
-                } as never,
-                {},
-            );
-            expect(errors).not.toHaveBeenCalled();
-        } finally {
-            errors.mockRestore();
-        }
     });
 });
 

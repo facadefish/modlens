@@ -276,34 +276,6 @@ export function apply(ctx, config = {}) {
       }
     })
   }
-  // Since rc.7 the settings page dispatches plugin cards by served settings
-  // namespace: a card renders only when its slot key matches a namespace the
-  // host answers for in settings.describe (issues #61, #65). The namespace
-  // registered here is an empty pass-through object, because its whole job is
-  // to make the card dispatchable; the values stay in ~/.modlens/config.json,
-  // behind the loopback route above, where every other harness can read them.
-  // The schema is duck-typed to what the seam calls on it, callable plus
-  // toJSON, the same stance the LlmAdapter takes: importing a dsh package for
-  // it would pin this plugin to one harness version. Harnesses without the
-  // settings service never run the closure, and their older settings page
-  // rendered every registered card anyway. 0.1.7 keeps the service but drops
-  // runtime namespaces, since plugin cards moved to the Plugins page, which
-  // dispatches by package name instead (#113): nothing to register there.
-  if (config.settingsCard !== false && typeof ctx.inject === 'function') {
-    ctx.inject(['settings'], (scope) => {
-      if (typeof scope.settings.register !== 'function') return
-      try {
-        const passThrough = (value) => ({ ...(value ?? {}) })
-        passThrough.toJSON = () => ({
-          uid: 0,
-          refs: { 0: { type: 'object', meta: { default: {} }, dict: {} } },
-        })
-        scope.settings.register('modlens', passThrough, { base: {} })
-      } catch (error) {
-        console.error(`[modlens] settings namespace skipped: ${error}`)
-      }
-    })
-  }
   // Registered as a raw JSON-Schema tool definition (no dsh package imports:
   // the developer-preview registry accepts these and out-of-tree resolution
   // of @deepseek-ai/dsh-tools is not yet reliable), so this plugin owns its
@@ -972,9 +944,7 @@ function registerVisionProvider(ctx, config, ownProviders, evidenceCache, attach
           return (async function* () {
             const converted = await convertImagesToEvidence(ctx, options.messages, options.signal, self)
             const messages = restoreUpstreamSource(converted, providerId, upstream)
-            // Downstream meters can skip this hop when options.via names the
-            // wrapper that forwarded it, and count only the upstream stream (#89).
-            yield* llm.stream({ ...options, provider: upstream, messages, via: providerId })
+            yield* llm.stream({ ...options, provider: upstream, messages })
           })()
         },
         evidenceCache,
